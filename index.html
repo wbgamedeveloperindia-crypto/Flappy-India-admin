@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy India - Admin HQ</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <style>
+        body {
+            margin: 0; padding: 0;
+            background-image: url('texture.png');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            font-family: 'Arial', sans-serif;
+            color: white;
+            min-height: 100vh;
+        }
+
+        /* Glassmorphism Classes */
+        .glass-panel {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(255, 204, 0, 0.3);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            padding: 20px;
+        }
+
+        /* Login Screen */
+        #loginScreen {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .login-box {
+            width: 90%; max-width: 350px; text-align: center;
+        }
+        .login-box img { width: 80px; margin-bottom: 20px; border-radius: 50%; border: 2px solid #ffcc00; }
+        .glass-input {
+            width: 100%; padding: 12px; margin: 10px 0;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 8px; color: white; box-sizing: border-box; font-weight: bold;
+        }
+        .btn-main {
+            width: 100%; padding: 12px; background: #ffcc00; color: #000;
+            border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px;
+        }
+
+        /* Dashboard Screen */
+        #dashboardScreen {
+            display: none; /* Hidden by default */
+            padding: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .nav-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 30px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 10px;
+        }
+        .nav-bar button { padding: 8px 15px; background: #ea4335; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+
+        /* Tables for Data */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        th { color: #ffcc00; font-weight: bold; }
+        
+        .action-btn { padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-right: 5px; }
+        .btn-approve { background: #34a853; color: white; }
+        .btn-reject { background: #ea4335; color: white; }
+
+        .section-title { color: #ffcc00; border-left: 4px solid #ffcc00; padding-left: 10px; margin-top: 30px; }
+    </style>
+</head>
+<body>
+
+    <div id="loginScreen">
+        <div class="glass-panel login-box">
+            <img src="logo.png" alt="HQ Logo">
+            <h2>Admin HQ Lock</h2>
+            <input type="email" id="adminEmail" class="glass-input" placeholder="Admin Email" value="wb.gamedeveloper.india@gmail.com" readonly>
+            <input type="password" id="adminPass" class="glass-input" placeholder="Password">
+            <button class="btn-main" onclick="loginAdmin()">Unlock HQ</button>
+            <p id="loginError" style="color: #ea4335; font-size: 12px; display: none;">Invalid Password!</p>
+        </div>
+    </div>
+
+    <div id="dashboardScreen">
+        <div class="nav-bar">
+            <h2>Flappy India - Command Center</h2>
+            <button onclick="logoutAdmin()">Logout (Lock HQ)</button>
+        </div>
+
+        <div class="glass-panel" style="margin-bottom: 30px;">
+            <h3 class="section-title">Pending UTR Approvals</h3>
+            <div style="overflow-x: auto;">
+                <table id="utrTable">
+                    <tr>
+                        <th>Device ID</th>
+                        <th>UTR Number</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                    </table>
+            </div>
+        </div>
+
+        <div class="glass-panel">
+            <h3 class="section-title">Registered Players Data</h3>
+            <div style="overflow-x: auto;">
+                <table id="playersTable">
+                    <tr>
+                        <th>Username</th>
+                        <th>Best Score</th>
+                        <th>Games Played</th>
+                        <th>Total Score</th>
+                    </tr>
+                    </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAM6CRs7ahy4qdH1kblN-ZN25IFMReuUDU",
+  authDomain: "flappy-india.firebaseapp.com",
+  projectId: "flappy-india",
+  storageBucket: "flappy-india.firebasestorage.app",
+  messagingSenderId: "256590287009",
+  appId: "1:256590287009:web:7886c3015aee6fca1d20e0",
+  measurementId: "G-QV4VZ6Q1CM"
+};
+        
+        // Initialize Firebase (Ek hi baar karna hai)
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        const loginScreen = document.getElementById('loginScreen');
+        const dashboardScreen = document.getElementById('dashboardScreen');
+
+        // ==========================================
+        // 1. AUTHENTICATION LOGIC (Persistence)
+        // ==========================================
+        
+        // Yeh check karega ki Admin pehle se logged in hai ya nahi
+        auth.onAuthStateChanged((user) => {
+            if (user && user.email === "wb.gamedeveloper.india@gmail.com") {
+                // Admin already logged in hai, sidha dashboard dikhao
+                loginScreen.style.display = 'none';
+                dashboardScreen.style.display = 'block';
+                loadDashboardData(); // Data load karna shuru karo
+            } else {
+                // Koi logged in nahi hai, ya galat user hai
+                loginScreen.style.display = 'flex';
+                dashboardScreen.style.display = 'none';
+            }
+        });
+
+        function loginAdmin() {
+            const email = document.getElementById('adminEmail').value;
+            const pass = document.getElementById('adminPass').value;
+            const errorText = document.getElementById('loginError');
+
+            auth.signInWithEmailAndPassword(email, pass)
+                .then(() => {
+                    errorText.style.display = 'none';
+                    // onAuthStateChanged apne aap dashboard khol dega
+                })
+                .catch((error) => {
+                    errorText.innerText = error.message;
+                    errorText.style.display = 'block';
+                });
+        }
+
+        function logoutAdmin() {
+            auth.signOut();
+        }
+
+        // ==========================================
+        // 2. DASHBOARD DATA LOGIC
+        // ==========================================
+
+        function loadDashboardData() {
+            loadPendingUTRs();
+            loadPlayersData();
+        }
+
+        // --- UTR Logic ---
+        function loadPendingUTRs() {
+            const table = document.getElementById('utrTable');
+            
+            // Live listener: Jaise hi koi naya UTR aayega, yahan apne aap update hoga
+            db.collection('payments').where('status', '==', 'pending').onSnapshot((snapshot) => {
+                // Header chhod kar baaki rows delete karo
+                while(table.rows.length > 1) { table.deleteRow(1); }
+                
+                if (snapshot.empty) {
+                    let row = table.insertRow();
+                    row.innerHTML = `<td colspan="4" style="text-align:center; opacity:0.6;">No pending UTRs right now. Chill!</td>`;
+                    return;
+                }
+
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    let row = table.insertRow();
+                    row.innerHTML = `
+                        <td>${doc.id.substring(0, 15)}...</td>
+                        <td style="font-weight:bold; color:white;">${data.utrNumber}</td>
+                        <td style="color:#ffcc00;">Pending</td>
+                        <td>
+                            <button class="action-btn btn-approve" onclick="updateUTR('${doc.id}', 'approved')">Approve</button>
+                            <button class="action-btn btn-reject" onclick="updateUTR('${doc.id}', 'rejected')">Reject</button>
+                        </td>
+                    `;
+                });
+            });
+        }
+
+        function updateUTR(deviceId, newStatus) {
+            if(confirm(`Are you sure you want to ${newStatus} this payment?`)) {
+                db.collection('payments').doc(deviceId).update({
+                    status: newStatus
+                }).then(() => {
+                    // Alert ki zaroorat nahi, live listener apne aap row hata dega
+                }).catch((error) => {
+                    alert("Error updating status: " + error.message);
+                });
+            }
+        }
+
+        // --- Players Logic ---
+        function loadPlayersData() {
+            const table = document.getElementById('playersTable');
+            
+            // Highest score ke hisaab se descending order mein sort karke mangwao
+            db.collection('users').orderBy('bestScore', 'desc').get().then((snapshot) => {
+                while(table.rows.length > 1) { table.deleteRow(1); } // Clear old rows
+                
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    let row = table.insertRow();
+                    row.innerHTML = `
+                        <td>${data.username || 'Unknown'}</td>
+                        <td style="color:#34a853; font-weight:bold;">${data.bestScore || 0}</td>
+                        <td>${data.gamesPlayed || 0}</td>
+                        <td>${data.totalScore || 0}</td>
+                    `;
+                });
+            }).catch((error) => {
+                console.log("Error loading players: ", error);
+            });
+        }
+    </script>
+</body>
+</html>
